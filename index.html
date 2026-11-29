@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2.8">
-<link rel="icon" type="image/png" href="favicon.png?v=2.8">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2.9">
+<link rel="icon" type="image/png" href="favicon.png?v=2.9">
 <title>Eduardo Braz · Digital Magic</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -52,7 +52,7 @@ p b{color:#fff}
 <video id="cam" playsinline muted autoplay></video>
 
 <section id="entrada">
-  <img class="logo" src="logo.png?v=2.8" alt="Eduardo Braz · Digital Magic">
+  <img class="logo" src="logo.png?v=2.9" alt="Eduardo Braz · Digital Magic">
   <h1>Faça parte do show</h1>
   <p>Toque em <b>Participar</b> e <b>permita o uso da câmera</b>. Ela não grava nem envia nada, serve apenas para você participar da experiência.</p>
   <button id="btEntrar">PARTICIPAR</button>
@@ -69,7 +69,7 @@ p b{color:#fff}
 <div id="txt" hidden></div>
 
 <section id="fim" hidden>
-  <img class="logo" src="logo.png?v=2.8" alt="Eduardo Braz · Digital Magic">
+  <img class="logo" src="logo.png?v=2.9" alt="Eduardo Braz · Digital Magic">
   <h2 class="fimT">Obrigado por participar!</h2>
   <p>Gostou da mágica? Então apoie meu trabalho me seguindo no Instagram.</p>
   <a class="ig" href="https://www.instagram.com/eduardobrazmagic?cnvx=MWtiN2t3MTdocXBhaw%3D%3D&amp;utm_source=qr" target="_blank" rel="noopener">
@@ -103,10 +103,10 @@ p b{color:#fff}
   <button id="btFecharMenu">Fechar</button>
 </section>
 
-<script src="rede.js?v=2.8"></script>
+<script src="rede.js?v=2.9"></script>
 <script>
 (function(){
-var VERSAO = '2.8';
+var VERSAO = '2.9';
 var $ = function(id){ return document.getElementById(id); };
 var q = new URLSearchParams(location.search);
 var SALA = (q.get('s') || 'SHOW').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'SHOW';
@@ -153,6 +153,9 @@ var rede = Rede(SRV, function(tp, txt, retido){
     if (!m || !m.sent) return;
     if (!retido) amostra(m.sent);
     if (m.v && verMaior(m.v, VERSAO)) $('atualizar').hidden = false;   // painel mais novo que esta página
+    // Comando que ficou guardado no servidor (de outra turma, de um Encerrar antigo…): NUNCA aplica.
+    // Só vale o que o painel mandar enquanto esta página está aberta.
+    if (retido) return;
     if (m.sent <= est.sent) return;          // mesma mensagem por outro servidor, ou mais antiga
     ultCmd = {quando: Date.now(), modo: m.mode};
     anterior = est; est = m;
@@ -393,6 +396,13 @@ $('btEntrar').addEventListener('click', function(){
     temLanterna = false; lanternaAntes = false; pararCamera();
     if (!decidido) { decidido = true; clearTimeout(tLim); entrar(false); }
   });
+});
+// Safari às vezes devolve a página da memória (voltar do Instagram, reabrir aba): começa do zero, tela preta
+window.addEventListener('pageshow', function(e){
+  if (!e.persisted) return;
+  est = {mode: 'off', sent: est.sent, at: 0, speed: 500, color: 'auto', txt: '', dur: 4};
+  anterior = est; ultFim = false; $('fim').hidden = true; $('txt').hidden = true;
+  atualizarTela(true);
 });
 function entrar(comLanterna){
   entrou = true;
