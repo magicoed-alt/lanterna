@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Luzes">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2.7">
-<link rel="icon" type="image/png" href="favicon.png?v=2.7">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2.8">
+<link rel="icon" type="image/png" href="favicon.png?v=2.8">
 <title>Luzes da Plateia – Painel</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -21,10 +21,14 @@ body{padding:calc(14px + env(safe-area-inset-top)) 16px calc(24px + env(safe-are
 .srv{display:flex;gap:6px;align-items:center}
 .srv i{width:10px;height:10px;border-radius:50%;background:#455a64;display:block}
 .srv i.ok{background:#00E5FF;box-shadow:0 0 8px #00E5FF}
-.cont{background:#0b1317;border:1px solid #16303a;border-radius:16px;padding:12px 14px;display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
-.cont b{font-size:34px;font-weight:800;color:#00E5FF;line-height:1}
-.cont span{font-size:14px;color:#b0bec5}
-.cont em{font-style:normal;margin-left:auto;font-size:12px;color:#78909c;text-align:right}
+.cont{background:linear-gradient(135deg,#06232b,#0b1317);border:1px solid #16404c;border-radius:20px;padding:16px 18px;display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.cont b{font-size:58px;font-weight:800;color:#00E5FF;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 0 22px rgba(0,229,255,.45)}
+.cont .ct{display:flex;flex-direction:column;gap:3px}
+.cont .ct span{font-size:17px;font-weight:800;color:#fff}
+.cont .ct em{font-style:normal;font-size:13px;color:#90a4ae;line-height:1.35}
+.cont.pulsa b{animation:contPulsa .6s ease-out}
+@keyframes contPulsa{0%{transform:scale(1.25)}100%{transform:scale(1)}}
+#qrCont{margin-top:14px;font-size:22px;font-weight:800;color:#00E5FF}
 .grandes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
 button{font:inherit;color:#fff;border:0;cursor:pointer}
 .bt{background:#141a1d;border:2px solid #1f2a30;border-radius:18px;padding:16px 10px;font-size:16px;font-weight:700;transition:transform .08s}
@@ -87,7 +91,7 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}
   <div class="srv" id="srv"></div>
 </div>
 
-<div class="cont"><b id="nTotal">0</b><span>celulares</span><em id="nDet">—</em></div>
+<div class="cont" id="cont"><b id="nTotal">0</b><div class="ct"><span id="nRot">celulares conectados</span><em id="nDet">aguardando a plateia</em></div></div>
 
 <div class="grandes">
   <button class="bt" id="bOn" data-m="on">ACENDER</button>
@@ -149,6 +153,7 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}
   <h2>Aponte a câmera ✨</h2>
   <div class="qrimg"><img id="qrImg" alt="QR code"></div>
   <div class="link" id="qrLink"></div>
+  <div id="qrCont">0 celulares conectados</div>
   <div class="peq">Toque para fechar</div>
 </section>
 
@@ -178,10 +183,10 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}
   <p class="dica">Mudar a sala troca o QR code: quem entrou com o código antigo deixa de receber os comandos. Use uma sala por show se quiser separar as plateias.</p>
 </section>
 
-<script src="rede.js?v=2.7"></script>
+<script src="rede.js?v=2.8"></script>
 <script>
 (function(){
-var VERSAO = '2.7';
+var VERSAO = '2.8';
 var ATRASO = 450; // ms entre apertar o botão e todos executarem juntos
 var $ = function(id){ return document.getElementById(id); };
 var q = new URLSearchParams(location.search);
@@ -214,7 +219,7 @@ try { var salvo = JSON.parse(localStorage.getItem('luzes_ajustes') || '{}'); if 
 var vistos = {}, recuperado = false, ultimoSent = 0, pendente = null;
 var rede = Rede(SRV, function(tp, txt){
   if (tp === BASE + 'oi') {
-    var p = txt.split(','); if (p[0]) vistos[p[0]] = {t: Date.now(), l: p[1] === '1'};
+    var p = txt.split(','); if (p[0]) vistos[p[0]] = {t: Date.now(), f: p[1] || '0'};
   } else if (tp === BASE + 'est') {
     var m; try { m = JSON.parse(txt); } catch(e) { return; }
     if (!m || !m.sent) return;
@@ -245,13 +250,23 @@ pintarServidores();
 // relógio do painel para sincronizar a plateia
 setInterval(function(){ rede.publicar(BASE + 'rel', String(Date.now()), false); }, 3000);
 
+var ultN = 0;
 function contar(){
-  var lim = Date.now() - 25000, n = 0, l = 0;
-  for (var k in vistos) { if (vistos[k].t < lim) delete vistos[k]; else { n++; if (vistos[k].l) l++; } }
+  var lim = Date.now() - 16000, n = 0, l = 0, a = 0;
+  for (var k in vistos) {
+    if (vistos[k].t < lim) { delete vistos[k]; continue; }
+    if (vistos[k].f === 'a') a++; else { n++; if (vistos[k].f === '1') l++; }
+  }
   $('nTotal').textContent = n;
-  $('nDet').innerHTML = n ? (l + ' com lanterna<br>' + (n - l) + ' só tela') : 'aguardando a plateia';
+  $('nRot').textContent = n === 1 ? 'celular conectado' : 'celulares conectados';
+  var det = n ? (l + ' com lanterna · ' + (n - l) + ' só tela') : 'aguardando a plateia';
+  if (a) det += '<br>+ ' + a + (a === 1 ? ' abriu o link e ainda não tocou' : ' abriram o link e ainda não tocaram') + ' em Participar';
+  $('nDet').innerHTML = det;
+  $('qrCont').textContent = n + (n === 1 ? ' celular conectado' : ' celulares conectados');
+  if (n > ultN) { var c = $('cont'); c.classList.remove('pulsa'); void c.offsetWidth; c.classList.add('pulsa'); }
+  ultN = n;
 }
-setInterval(contar, 2000);
+setInterval(contar, 1000);
 
 function enviar(mud, msgOk, extraMs){
   for (var k in mud) est[k] = mud[k];
