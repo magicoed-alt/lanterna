@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.0">
-<link rel="icon" type="image/png" href="favicon.png?v=3.0">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.1">
+<link rel="icon" type="image/png" href="favicon.png?v=3.1">
 <title>Eduardo Braz · Digital Magic</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -52,7 +52,7 @@ p b{color:#fff}
 <video id="cam" playsinline muted autoplay></video>
 
 <section id="entrada">
-  <img class="logo" src="logo.png?v=3.0" alt="Eduardo Braz · Digital Magic">
+  <img class="logo" src="logo.png?v=3.1" alt="Eduardo Braz · Digital Magic">
   <h1>Faça parte do show</h1>
   <p>Toque em <b>Participar</b> e <b>permita o uso da câmera</b>. Ela não grava nem envia nada, serve apenas para você participar da experiência.</p>
   <button id="btEntrar">PARTICIPAR</button>
@@ -69,7 +69,7 @@ p b{color:#fff}
 <div id="txt" hidden></div>
 
 <section id="fim" hidden>
-  <img class="logo" src="logo.png?v=3.0" alt="Eduardo Braz · Digital Magic">
+  <img class="logo" src="logo.png?v=3.1" alt="Eduardo Braz · Digital Magic">
   <h2 class="fimT">Obrigado por participar!</h2>
   <p>Gostou da mágica? Então apoie meu trabalho me seguindo no Instagram.</p>
   <a class="ig" href="https://www.instagram.com/eduardobrazmagic?cnvx=MWtiN2t3MTdocXBhaw%3D%3D&amp;utm_source=qr" target="_blank" rel="noopener">
@@ -103,10 +103,10 @@ p b{color:#fff}
   <button id="btFecharMenu">Fechar</button>
 </section>
 
-<script src="rede.js?v=3.0"></script>
+<script src="rede.js?v=3.1"></script>
 <script>
 (function(){
-var VERSAO = '3.0';
+var VERSAO = '3.1';
 var $ = function(id){ return document.getElementById(id); };
 var q = new URLSearchParams(location.search);
 var SALA = (q.get('s') || 'SHOW').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'SHOW';
@@ -158,6 +158,7 @@ var rede = Rede(SRV, function(tp, txt, retido){
     if (retido) return;
     if (m.sent <= est.sent) return;          // mesma mensagem por outro servidor, ou mais antiga
     ultCmd = {quando: Date.now(), modo: m.mode};
+    marcarInicio(m);
     anterior = est; est = m;
     atualizarTela(true);
   }
@@ -174,6 +175,20 @@ function amostra(tPainel){
 }
 function agora(){ return Date.now() + offset; }
 
+// Hora local em que o comando deve começar.
+//  - pelo relógio: at do painel convertido com o ajuste de relógio (todos os celulares ficam em sincronia)
+//  - pela chegada: momento em que a mensagem chegou + a espera pedida pelo painel
+// Se os dois discordarem (relógio errado ou ajuste estragado), vale a chegada: nunca começa antes da hora.
+var relogioSuspeito = false;
+function marcarInicio(m){
+  var chegada = Date.now();
+  var espera = Math.max(0, (m.at || m.sent) - m.sent);
+  var pelaChegada = chegada + espera - 150;
+  var peloRelogio = (m.at || m.sent) - offset;
+  if (Math.abs(peloRelogio - pelaChegada) > 1500) { m.atLocal = pelaChegada; relogioSuspeito = true; }
+  else { m.atLocal = peloRelogio; relogioSuspeito = false; }
+}
+
 // Presença para o contador do painel: 1 = lanterna, 0 = só tela, a = abriu o link mas ainda não tocou em Participar
 function avisarPresenca(){
   if (document.visibilityState !== 'visible') return;
@@ -187,7 +202,7 @@ function hash(s){ var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= 
 function rnd(k){ return (hash(meuId + ':' + k) % 100000) / 100000; }
 
 function calc(e, t){
-  var dt = t - (e.at || 0), v = Math.max(80, e.speed || 500);
+  var dt = t - (e.atLocal || 0), v = Math.max(80, e.speed || 500);
   switch (e.mode) {
     case 'on': return true;
     case 'blink': return Math.floor(dt / v) % 2 === 0;
@@ -200,11 +215,11 @@ function calc(e, t){
 }
 // O que este celular deve mostrar agora (lanterna, cor da tela, texto)
 function quadro(){
-  var t = agora(), e = t < (est.at || 0) ? anterior : est;
+  var t = Date.now(), e = t < (est.atLocal || 0) ? anterior : est;
   if (e.mode === 'fim') return {e: e, luz: false, txt: ''};
   if (e.mode === 'revela') {
     // Revelação: 1) lanterna + tela branca acesas  2) lanterna + tela branca piscando  3) tela piscando com a palavra
-    var dt = t - (e.at || 0), d1 = (e.d1 || 6) * 1000, d2 = (e.d2 || 6) * 1000;
+    var dt = t - (e.atLocal || 0), d1 = (e.d1 || 6) * 1000, d2 = (e.d2 || 6) * 1000;
     // 1) lanterna acesa + tela branca, fixas
     if (dt < d1) return {e: e, luz: true, bg: '#ffffff', txt: ''};
     // 2) lanterna e tela branca piscando juntas
@@ -445,7 +460,7 @@ function atualizarMenu(){
   var cp = rede.conexoes.filter(function(c){ return c.proprio; })[0];
   if (cp && !cp.ok && cp.motivo) $('mSrv').textContent += ' (próprio: ' + cp.motivo + ')';
   $('mLan').textContent = !entrou ? '—' : (temLanterna ? 'Sim' : 'Não (usa a tela)');
-  $('mRel').textContent = (offset >= 0 ? '+' : '') + Math.round(offset) + ' ms';
+  $('mRel').textContent = (offset >= 0 ? '+' : '') + Math.round(offset) + ' ms' + (relogioSuspeito ? ' (usando a chegada)' : '');
   $('mModo').textContent = NOMES[est.mode] || est.mode;
   $('mUlt').textContent = ultCmd ? (NOMES[ultCmd.modo] || ultCmd.modo) + ' · há ' + Math.round((Date.now() - ultCmd.quando) / 1000) + ' s' : 'nenhum ainda';
   $('mCam').textContent = diag.length ? diag.join(' · ') : '—';
