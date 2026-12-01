@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.1">
-<link rel="icon" type="image/png" href="favicon.png?v=3.1">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.2">
+<link rel="icon" type="image/png" href="favicon.png?v=3.2">
 <title>Eduardo Braz · Digital Magic</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -52,7 +52,7 @@ p b{color:#fff}
 <video id="cam" playsinline muted autoplay></video>
 
 <section id="entrada">
-  <img class="logo" src="logo.png?v=3.1" alt="Eduardo Braz · Digital Magic">
+  <img class="logo" src="logo.png?v=3.2" alt="Eduardo Braz · Digital Magic">
   <h1>Faça parte do show</h1>
   <p>Toque em <b>Participar</b> e <b>permita o uso da câmera</b>. Ela não grava nem envia nada, serve apenas para você participar da experiência.</p>
   <button id="btEntrar">PARTICIPAR</button>
@@ -69,7 +69,7 @@ p b{color:#fff}
 <div id="txt" hidden></div>
 
 <section id="fim" hidden>
-  <img class="logo" src="logo.png?v=3.1" alt="Eduardo Braz · Digital Magic">
+  <img class="logo" src="logo.png?v=3.2" alt="Eduardo Braz · Digital Magic">
   <h2 class="fimT">Obrigado por participar!</h2>
   <p>Gostou da mágica? Então apoie meu trabalho me seguindo no Instagram.</p>
   <a class="ig" href="https://www.instagram.com/eduardobrazmagic?cnvx=MWtiN2t3MTdocXBhaw%3D%3D&amp;utm_source=qr" target="_blank" rel="noopener">
@@ -103,10 +103,10 @@ p b{color:#fff}
   <button id="btFecharMenu">Fechar</button>
 </section>
 
-<script src="rede.js?v=3.1"></script>
+<script src="rede.js?v=3.2"></script>
 <script>
 (function(){
-var VERSAO = '3.1';
+var VERSAO = '3.2';
 var $ = function(id){ return document.getElementById(id); };
 var q = new URLSearchParams(location.search);
 var SALA = (q.get('s') || 'SHOW').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'SHOW';
@@ -146,9 +146,7 @@ checarVersao();
 setInterval(function(){ if (!entrou) checarVersao(); }, 60000);
 
 /* ---------- rede ---------- */
-var rede = Rede(SRV, function(tp, txt, retido){
-  if (tp === BASE + 'rel') { var t = +txt; if (t > 0) amostra(t); return; }
-  if (tp === BASE + 'est') {
+function tratarEst(txt, retido){
     var m; try { m = JSON.parse(txt); } catch(e) { return; }
     if (!m || !m.sent) return;
     if (!retido) amostra(m.sent);
@@ -161,8 +159,19 @@ var rede = Rede(SRV, function(tp, txt, retido){
     marcarInicio(m);
     anterior = est; est = m;
     atualizarTela(true);
-  }
+}
+var rede = Rede(SRV, function(tp, txt, retido){
+  if (tp === BASE + 'rel') { var t = +txt; if (t > 0) amostra(t); return; }
+  if (tp === BASE + 'est') tratarEst(txt, retido);
 }, function(){ atualizarMenu(); });
+
+// Se nenhum servidor conectar em 5 s (rede bloqueando as portas), liga o caminho reserva pela porta 443
+var reserva = null, semServidorDesde = Date.now();
+setInterval(function(){
+  if (rede.quantas() > 0) { semServidorDesde = Date.now(); return; }
+  if (!reserva && Date.now() - semServidorDesde > 5000)
+    reserva = Reserva.assinar(SALA, 'est', function(t){ tratarEst(t, false); });
+}, 1000);
 rede.inscrever(BASE + 'est');
 rede.inscrever(BASE + 'rel');
 aoVoltar(rede);
@@ -190,9 +199,15 @@ function marcarInicio(m){
 }
 
 // Presença para o contador do painel: 1 = lanterna, 0 = só tela, a = abriu o link mas ainda não tocou em Participar
+var ultPresencaReserva = 0;
 function avisarPresenca(){
   if (document.visibilityState !== 'visible') return;
-  rede.publicar(BASE + 'oi', meuId + ',' + (entrou ? (temLanterna ? 1 : 0) : 'a'), false);
+  var txt = meuId + ',' + (entrou ? (temLanterna ? 1 : 0) : 'a');
+  rede.publicar(BASE + 'oi', txt, false);
+  // sem servidor: avisa pelo caminho reserva (no máximo a cada 12 s)
+  if (rede.quantas() === 0 && reserva && Date.now() - ultPresencaReserva > 12000) {
+    ultPresencaReserva = Date.now(); Reserva.publicar(SALA, 'oi', txt);
+  }
 }
 setInterval(avisarPresenca, 6000);
 setTimeout(avisarPresenca, 1500);
@@ -456,7 +471,7 @@ function navegador(){
 function atualizarMenu(){
   $('mVer').textContent = 'v' + VERSAO;
   $('mSala').textContent = SALA;
-  $('mSrv').textContent = rede.quantas() + ' de ' + SRV.length;
+  $('mSrv').textContent = rede.quantas() + ' de ' + SRV.length + (reserva ? (reserva.ok ? ' + reserva ✓' : ' + reserva…') : '');
   var cp = rede.conexoes.filter(function(c){ return c.proprio; })[0];
   if (cp && !cp.ok && cp.motivo) $('mSrv').textContent += ' (próprio: ' + cp.motivo + ')';
   $('mLan').textContent = !entrou ? '—' : (temLanterna ? 'Sim' : 'Não (usa a tela)');

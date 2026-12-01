@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Luzes">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.1">
-<link rel="icon" type="image/png" href="favicon.png?v=3.1">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.2">
+<link rel="icon" type="image/png" href="favicon.png?v=3.2">
 <title>Luzes da Plateia – Painel</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -183,10 +183,10 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}
   <p class="dica">Mudar a sala troca o QR code: quem entrou com o código antigo deixa de receber os comandos. Use uma sala por show se quiser separar as plateias.</p>
 </section>
 
-<script src="rede.js?v=3.1"></script>
+<script src="rede.js?v=3.2"></script>
 <script>
 (function(){
-var VERSAO = '3.1';
+var VERSAO = '3.2';
 var ATRASO = 450; // ms entre apertar o botão e todos executarem juntos
 var $ = function(id){ return document.getElementById(id); };
 var q = new URLSearchParams(location.search);
@@ -236,6 +236,10 @@ var rede = Rede(SRV, function(tp, txt){
   if (ok && pendente) rede.conexoes[i].publicar(BASE + 'est', JSON.stringify(est), true);
 });
 rede.inscrever(BASE + 'oi');
+// presença de quem está só no caminho reserva
+var reservaOi = Reserva.assinar(SALA, 'oi', function(txt){
+  var p = txt.split(','); if (p[0]) vistos[p[0]] = {t: Date.now() + 10000, f: p[1] || '0'};  // avisam a cada 12 s
+});
 rede.inscrever(BASE + 'est');
 setTimeout(function(){ recuperado = true; }, 4000);
 
@@ -243,7 +247,7 @@ function pintarServidores(){
   var h = '';
   rede.conexoes.forEach(function(c){ h += '<i class="' + (c.ok ? 'ok' : '') + '"></i>'; });
   $('srv').innerHTML = h;
-  $('mSrv').textContent = rede.quantas() + ' de ' + SRV.length + ' conectados';
+  $('mSrv').textContent = rede.quantas() + ' de ' + SRV.length + ' conectados' + (typeof reservaOi !== 'undefined' && reservaOi.ok ? ' + reserva ✓' : '');
 }
 pintarServidores();
 
@@ -274,6 +278,7 @@ function enviar(mud, msgOk, extraMs){
   est.sent = t; est.at = t + ATRASO + (extraMs || 0); est.v = VERSAO;
   pendente = t;
   var n = rede.publicar(BASE + 'est', JSON.stringify(est), true);
+  Reserva.publicar(SALA, 'est', JSON.stringify(est));   // caminho reserva (porta 443)
   try { localStorage.setItem('luzes_ajustes', JSON.stringify({speed: est.speed, dur: est.dur, color: est.color})); } catch(e) {}
   marcar();
   if (n === 0) { aviso('Reconectando…', true); rede.acordar(true); }

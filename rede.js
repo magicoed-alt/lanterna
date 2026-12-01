@@ -187,6 +187,33 @@
     window.addEventListener('online', function () { rede.acordar(true); });
   };
 
+  // Caminho reserva pela porta 443 (ntfy.sh, HTTPS comum): usado quando a rede do celular
+  // bloqueia as portas dos servidores MQTT (8084/8884/8081).
+  window.Reserva = {
+    base: 'https://ntfy.sh/',
+    topico: function (sala, tipo) { return 'edbraz-luzes-k7q2-' + sala + '-' + tipo; },
+    publicar: function (sala, tipo, txt) {
+      try {
+        fetch(this.base + this.topico(sala, tipo), {method: 'POST', body: txt, cache: 'no-store',
+          keepalive: true, referrerPolicy: 'no-referrer'}).catch(function () {});
+      } catch (e) {}
+    },
+    assinar: function (sala, tipo, aoMsg) {
+      var ctl = {ok: false, es: null};
+      try {
+        var es = new EventSource(this.base + this.topico(sala, tipo) + '/sse');
+        ctl.es = es;
+        es.onopen = function () { ctl.ok = true; };
+        es.onerror = function () { ctl.ok = false; };
+        es.onmessage = function (ev) {
+          var j; try { j = JSON.parse(ev.data); } catch (e) { return; }
+          if (j && j.event === 'message' && j.message) { ctl.ok = true; aoMsg(j.message); }
+        };
+      } catch (e) {}
+      return ctl;
+    }
+  };
+
   // Gesto padrão dos apps do Eduardo: dois dedos arrastando para baixo abre o menu.
   window.gestoDoisDedos = function (abrir) {
     var y0 = null;
