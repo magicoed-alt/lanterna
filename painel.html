@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Luzes">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.3">
-<link rel="icon" type="image/png" href="favicon.png?v=3.3">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.4">
+<link rel="icon" type="image/png" href="favicon.png?v=3.4">
 <title>Luzes da Plateia – Painel</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -91,6 +91,7 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}
   <div class="srv" id="srv"></div>
 </div>
 
+<div id="avisoSala" hidden style="background:#ff2a2a;color:#fff;font-weight:800;font-size:14px;padding:12px 14px;border-radius:14px;margin-bottom:12px;line-height:1.35"></div>
 <div class="cont" id="cont"><b id="nTotal">0</b><div class="ct"><span id="nRot">celulares conectados</span><em id="nDet">aguardando a plateia</em></div></div>
 
 <div class="grandes">
@@ -173,6 +174,7 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}
   <div class="linha"><span>Leitura do Inject</span><span id="mInjTeste" style="font-size:12px;max-width:60%;word-break:break-all">—</span></div>
   <div class="bts">
     <button class="pri" id="mSalvar">Salvar código da sala</button>
+    <button id="mVoltarSala">Voltar para a sala S4DD (a do QR do site)</button>
     <button id="mNova">Gerar sala nova</button>
     <button id="mCopiar">Copiar link da plateia</button>
     <button id="mAbrir">Abrir página da plateia (teste)</button>
@@ -183,10 +185,10 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}
   <p class="dica">Na sala S4DD o QR code usa www.eduardobraz.com.br/magica (redirecionamento no Wix). Mudar a sala troca o QR code: quem entrou com o código antigo deixa de receber os comandos. Use uma sala por show se quiser separar as plateias.</p>
 </section>
 
-<script src="rede.js?v=3.3"></script>
+<script src="rede.js?v=3.4"></script>
 <script>
 (function(){
-var VERSAO = '3.3';
+var VERSAO = '3.4';
 var ATRASO = 450; // ms entre apertar o botão e todos executarem juntos
 var $ = function(id){ return document.getElementById(id); };
 var q = new URLSearchParams(location.search);
@@ -197,13 +199,19 @@ function novaSala(){
   for (var i = 0; i < 4; i++) s += L[Math.floor(Math.random() * L.length)];
   return s;
 }
-var SALA;
-try { SALA = localStorage.getItem('luzes_sala'); } catch(e) {}
+// A sala é FIXA (S4DD, a do QR code do site). Só muda se você escolher outra no menu de ajustes.
+// (Antes o painel inventava uma sala quando a memória do navegador estava vazia — ícone novo,
+//  Safari x tela de início, link do Hydra — e a plateia ficava numa sala diferente.)
+var SALA_FIXA = 'S4DD';
+var SALA = '';
+try { SALA = localStorage.getItem('luzes_sala_manual') || ''; } catch(e) {}
 if (q.get('s')) SALA = q.get('s');
-SALA = (SALA || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-if (!SALA) { SALA = novaSala(); }
-try { localStorage.setItem('luzes_sala', SALA); } catch(e) {}
+SALA = (SALA || '').toUpperCase().replace(/[^A-Z0-9]/g, '') || SALA_FIXA;
 var BASE = 'edbraz-luzes/' + SALA + '/';
+if (SALA !== SALA_FIXA) {
+  document.getElementById('avisoSala').hidden = false;
+  document.getElementById('avisoSala').textContent = '⚠ Painel na sala ' + SALA + '. O QR code do site (eduardobraz.com.br/magica) é da sala ' + SALA_FIXA + ': quem usar aquele QR não vai conectar. Para voltar, abra os ajustes e salve a sala ' + SALA_FIXA + '.';
+}
 
 // Endereço curto no site (redirecionamento do Wix /magica -> página da plateia da sala S4DD)
 var LINK_SITE = {sala: 'S4DD', url: 'https://www.eduardobraz.com.br/magica'};
@@ -265,7 +273,7 @@ function contar(){
     if (vistos[k].f === 'a') a++; else { n++; if (vistos[k].f === '1') l++; }
   }
   $('nTotal').textContent = n;
-  $('nRot').textContent = n === 1 ? 'celular conectado' : 'celulares conectados';
+  $('nRot').textContent = (n === 1 ? 'celular conectado' : 'celulares conectados') + ' · sala ' + SALA;
   var det = n ? (l + ' com lanterna · ' + (n - l) + ' só tela') : 'aguardando a plateia';
   if (a) det += '<br>+ ' + a + (a === 1 ? ' abriu o link e ainda não tocou' : ' abriram o link e ainda não tocaram') + ' em Participar';
   $('nDet').innerHTML = det;
@@ -496,11 +504,12 @@ $('mFechar').addEventListener('click', function(){ $('menu').hidden = true; });
 function trocarSala(s){
   s = (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!s) { aviso('Código inválido', true); return; }
-  try { localStorage.setItem('luzes_sala', s); } catch(e) {}
+  try { if (s === SALA_FIXA) localStorage.removeItem('luzes_sala_manual'); else localStorage.setItem('luzes_sala_manual', s); } catch(e) {}
   var u = new URL(location.href); u.searchParams.delete('s'); location.replace(u.href);
 }
 $('mSalvar').addEventListener('click', function(){ trocarSala($('mSala').value); });
 $('mNova').addEventListener('click', function(){ trocarSala(novaSala()); });
+$('mVoltarSala') && $('mVoltarSala').addEventListener('click', function(){ trocarSala(SALA_FIXA); });
 // Copia texto no iPhone: tenta o jeito moderno e, se falhar, o jeito antigo (campo de texto escondido)
 function copiar(texto, botao, msg){
   var original = botao.textContent;
