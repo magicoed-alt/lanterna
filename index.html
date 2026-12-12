@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.4">
-<link rel="icon" type="image/png" href="favicon.png?v=3.4">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.5">
+<link rel="icon" type="image/png" href="favicon.png?v=3.5">
 <title>Eduardo Braz · Digital Magic</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -52,7 +52,7 @@ p b{color:#fff}
 <video id="cam" playsinline muted autoplay></video>
 
 <section id="entrada">
-  <img class="logo" src="logo.png?v=3.4" alt="Eduardo Braz · Digital Magic">
+  <img class="logo" src="logo.png?v=3.5" alt="Eduardo Braz · Digital Magic">
   <h1>Faça parte do show</h1>
   <p>Toque em <b>Participar</b> e <b>permita o uso da câmera</b>. Ela não grava nem envia nada, serve apenas para você participar da experiência.</p>
   <button id="btEntrar">PARTICIPAR</button>
@@ -69,7 +69,7 @@ p b{color:#fff}
 <div id="txt" hidden></div>
 
 <section id="fim" hidden>
-  <img class="logo" src="logo.png?v=3.4" alt="Eduardo Braz · Digital Magic">
+  <img class="logo" src="logo.png?v=3.5" alt="Eduardo Braz · Digital Magic">
   <h2 class="fimT">Obrigado por participar!</h2>
   <p>Gostou da mágica? Então apoie meu trabalho me seguindo no Instagram.</p>
   <a class="ig" href="https://www.instagram.com/eduardobrazmagic?cnvx=MWtiN2t3MTdocXBhaw%3D%3D&amp;utm_source=qr" target="_blank" rel="noopener">
@@ -103,10 +103,10 @@ p b{color:#fff}
   <button id="btFecharMenu">Fechar</button>
 </section>
 
-<script src="rede.js?v=3.4"></script>
+<script src="rede.js?v=3.5"></script>
 <script>
 (function(){
-var VERSAO = '3.4';
+var VERSAO = '3.5';
 var $ = function(id){ return document.getElementById(id); };
 var q = new URLSearchParams(location.search);
 var SALA = (q.get('s') || 'S4DD').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'S4DD';
@@ -239,6 +239,8 @@ function quadro(){
     if (dt < d1) return {e: e, luz: true, bg: '#ffffff', txt: ''};
     // 2) lanterna e tela branca piscando juntas
     if (dt < d1 + d2) { var pisca = Math.floor((dt - d1) / 110) % 2 === 0; return {e: e, luz: pisca, bg: pisca ? '#ffffff' : '#000000', txt: ''}; }
+    // 4) depois de X s da revelação, entra sozinha a tela de agradecimento do Instagram (0 = não entra)
+    if (e.fimApos > 0 && dt >= d1 + d2 + e.fimApos * 1000) return {e: e, luz: false, txt: '', fim: true};
     var aceso = Math.floor((dt - d1 - d2) / (e.rvel || 450)) % 2 === 0;
     return {e: e, luz: false, bg: aceso ? (e.rcor || '#0057ff') : '#000000', txt: e.rtxt || ''};
   }
@@ -400,7 +402,7 @@ function atualizarTela(forcar){
   }
   if (txt) $('txt').style.color = corClara(bg) ? '#000' : '#fff';
 
-  var fim = f.e.mode === 'fim';
+  var fim = !!f.fim || f.e.mode === 'fim';
   if (fim !== ultFim) { ultFim = fim; $('fim').hidden = !fim; if (fim) encerrar(); else retomar(); }
   var pronto = !luz && !txt && !f.bg && f.e.mode === 'off';
   if (pronto !== ultPronto) { $('pronto').hidden = !pronto; ultPronto = pronto; }
